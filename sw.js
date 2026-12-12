@@ -1,21 +1,54 @@
-const CACHE = "zenco-v1";
-const BASE = ["./", "logo-480.png", "icon-192.png"];
-self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => Promise.all(BASE.map(u => c.add(u).catch(() => {})))));
+// Service worker de ZENCO: la app abre rápido y también sin conexión.
+// Cada vez que cambies archivos del sitio, sube el número de VERSION.
+const VERSION = "zenco-v2";
+const SHELL = [
+  "./", "index.html", "casas.html", "remodelaciones.html", "habilitacion-comercial.html",
+  "terrazas-quinchos.html", "gestion-de-obra.html", "privacidad.html", "404.html",
+  "estilos.css", "pwa.css", "script.js", "principal.js", "inicio.js", "efectos.js", "analitica.js", "pwa.js",
+  "manifest.json", "logo.png", "logo-480.png", "icon-192.png", "favicon-128.png", "fondo-m.webp"
+];
+
+self.addEventListener("install", (e) => {
+  e.waitUntil(
+    caches.open(VERSION).then((c) => Promise.all(SHELL.map((u) => c.add(u).catch(() => {}))))
+  );
   self.skipWaiting();
 });
-self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))));
-  self.clients.claim();
+
+self.addEventListener("activate", (e) => {
+  e.waitUntil(
+    caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
 });
-self.addEventListener("fetch", e => {
+
+self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
-  if (new URL(req.url).origin !== self.location.origin) return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Páginas: primero la red (siempre lo más nuevo); sin conexión, la copia guardada
+  if (req.mode === "navigate") {
+    e.respondWith(
+      fetch(req).then((r) => {
+        if (r.ok) { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
+        return r;
+      }).catch(() =>
+        caches.match(req, { ignoreSearch: true }).then((r) => r || caches.match("index.html"))
+      )
+    );
+    return;
+  }
+
+  // Imágenes, CSS y JS: se muestran al instante desde la copia y se actualizan por detrás
   e.respondWith(
-    fetch(req).then(r => {
-      if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
-      return r;
-    }).catch(() => caches.match(req).then(r => r || caches.match("./")))
+    caches.match(req).then((cached) => {
+      const red = fetch(req).then((r) => {
+        if (r.ok) { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
+        return r;
+      }).catch(() => cached);
+      return cached || red;
+    })
   );
 });

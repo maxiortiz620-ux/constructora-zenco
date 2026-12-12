@@ -14,7 +14,8 @@
     raiz.classList.remove("intro-on");
     setTimeout(function () { intro.remove(); }, 900);
   }
-  setTimeout(cerrar, 2800);
+  var comoApp = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+  setTimeout(cerrar, comoApp ? 1200 : 2800);
   intro.addEventListener("click", cerrar);
 })();
 
