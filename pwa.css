@@ -1,0 +1,4 @@
+.pwa-install{display:block;margin-top:14px;padding:13px 26px;background:transparent;color:#fff;border:2px solid #fff;border-radius:4px;font:inherit;font-weight:700;letter-spacing:.08em;cursor:pointer}
+.pwa-install:hover,.pwa-install:focus-visible{background:#fff;color:#000}
+.pwa-install[hidden],.pwa-tip[hidden]{display:none!important}
+.pwa-tip{margin:10px 0 0;max-width:340px;font-size:.9rem;line-height:1.4;color:#fff}
