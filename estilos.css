@@ -749,3 +749,26 @@
       letter-spacing: 0.1em; padding: 14px 28px; transition: background 0.3s ease;
     }
     .quote-wa-btn:hover { background: #1fb457; }
+
+    /* ============ Calculadora de precio aproximado ============ */
+    .calc-section { padding: 90px 0; background: #000; border-top: 1px solid #1c1c1c; }
+    .calc-wrap { display: grid; grid-template-columns: 1fr 1.2fr; gap: 60px; align-items: start; }
+    .calc-form { display: flex; flex-direction: column; gap: 26px; }
+    .calc-form fieldset { border: 0; padding: 0; margin: 0; }
+    .calc-form legend { font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em; color: #bbb; margin-bottom: 12px; }
+    .calc-form .chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .calc-m2 { display: flex; flex-direction: column; gap: 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em; color: #bbb; max-width: 220px; }
+    .calc-m2 input { padding: 12px 0; background: transparent; border: 0; border-bottom: 1px solid #444; color: #fff; font: inherit; font-size: 22px; letter-spacing: 0; outline: none; }
+    .calc-m2 input:focus { border-color: var(--gold); }
+    .calc-resultado { border: 1px solid #2a2a2a; background: #0e0e0e; padding: 22px 24px; }
+    .calc-etq { font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; color: #999; }
+    .calc-total { font-size: clamp(1.5rem, 3.6vw, 2.2rem); font-weight: 800; color: var(--gold); margin: 8px 0; line-height: 1.2; }
+    .calc-detalle { font-size: 14px; color: #bbb; line-height: 1.6; }
+    .calc-btn {
+      background: var(--gold); color: #000; border: 0; padding: 14px 36px; font-weight: 700; font-size: 13px;
+      text-transform: uppercase; letter-spacing: 0.1em; cursor: pointer; align-self: flex-start; transition: background 0.3s ease;
+    }
+    .calc-btn:hover { background: var(--gold-dark); }
+    .calc-aviso { font-size: 12px; color: #888; line-height: 1.6; }
+    @media (max-width: 900px) { .calc-wrap { grid-template-columns: 1fr; gap: 32px; } }
+    @media (max-width: 640px) { .calc-section { padding: 60px 0; } }

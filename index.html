@@ -294,6 +294,49 @@
       </div>
     </section>
 
+    <!-- Calculadora de precio aproximado -->
+    <section class="calc-section" id="calculadora">
+      <div class="container calc-wrap">
+        <div class="calc-head">
+          <p class="services-label">CALCULADORA</p>
+          <h2 class="services-heading">¿CUÁNTO PODRÍA COSTAR TU CASA?</h2>
+          <p class="services-intro">Elige el tipo de construcción, la terminación y los metros cuadrados para ver un rango de precio aproximado. Es solo una referencia: el valor final se define al cotizar, según el terreno, los planos y los materiales.</p>
+        </div>
+        <form class="calc-form" id="form-calc" novalidate>
+          <fieldset>
+            <legend>Tipo de construcción</legend>
+            <div class="chip-group">
+              <label class="chip"><input type="radio" name="calc-tipo" value="madera" checked><span>Madera o tabiquería</span></label>
+              <label class="chip"><input type="radio" name="calc-tipo" value="metalcon"><span>Metalcon</span></label>
+              <label class="chip"><input type="radio" name="calc-tipo" value="albanileria"><span>Albañilería</span></label>
+              <label class="chip"><input type="radio" name="calc-tipo" value="hormigon"><span>Hormigón</span></label>
+              <label class="chip"><input type="radio" name="calc-tipo" value="cabana"><span>Cabaña</span></label>
+              <label class="chip"><input type="radio" name="calc-tipo" value="ampliacion"><span>Ampliación</span></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Terminación</legend>
+            <div class="chip-group">
+              <label class="chip"><input type="radio" name="calc-term" value="basica"><span>Básica</span></label>
+              <label class="chip"><input type="radio" name="calc-term" value="media" checked><span>Media</span></label>
+              <label class="chip"><input type="radio" name="calc-term" value="premium"><span>Premium</span></label>
+            </div>
+          </fieldset>
+          <label class="calc-m2">
+            <span>Metros cuadrados</span>
+            <input type="number" id="calc-metros" min="10" max="1000" step="1" value="80" inputmode="numeric" aria-label="Metros cuadrados">
+          </label>
+          <div class="calc-resultado" aria-live="polite">
+            <p class="calc-etq">Rango estimado referencial</p>
+            <p class="calc-total" id="calc-total">—</p>
+            <p class="calc-detalle" id="calc-detalle"></p>
+          </div>
+          <button type="button" class="calc-btn" id="calc-cotizar">Cotizar este proyecto</button>
+          <p class="calc-aviso">Valores de referencia de mercado en Chile (2026), netos por m². No es una cotización.</p>
+        </form>
+      </div>
+    </section>
+
     <!-- Sección Contacto -->
     <section class="contact-section" id="contacto">
       <div class="container contact-grid">
@@ -477,6 +520,7 @@
 <script src="efectos.js" defer></script>
 <script src="analitica.js" defer></script>
 <script src="principal.js"></script>
+<script src="calculadora.js"></script>
 
 </body>
 </html>

@@ -186,6 +186,16 @@
 
     var datos = new FormData(form);
     datos.set("_subject", "Nueva solicitud de cotización: " + (datos.get("Tipo de proyecto") || "sin tipo"));
+    // Correo automático de confirmación para el cliente (FormSubmit lo envía al campo "email")
+    var correoCliente = String(datos.get("Correo") || "").trim();
+    if (correoCliente) {
+      var nombreCliente = String(datos.get("Nombre") || "").trim().split(" ")[0];
+      datos.set("email", correoCliente);
+      datos.set("_autoresponse", "Hola" + (nombreCliente ? " " + nombreCliente : "") +
+        ", gracias por escribir a ZENCO Constructora. Recibimos tu solicitud de cotización (" +
+        (datos.get("Tipo de proyecto") || "proyecto") + ") y te contactaremos pronto para coordinar una reunión y revisar los detalles de tu obra. " +
+        "Si quieres adelantar, escríbenos por WhatsApp al +56 9 5847 8140. Saludos, equipo ZENCO.");
+    }
     avisar("", "Enviando…");
     btnEnviar.disabled = true;
     guardarEnBase(datos);

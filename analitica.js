@@ -16,8 +16,14 @@
   s.setAttribute("data-do-not-track", "true");   // respeta a quien pide no ser medido
   document.head.appendChild(s);
 
+  // Cada evento lleva la página donde ocurrió (ej. /casas.html) para saber de dónde vienen los clientes
   function evento(nombre) {
-    try { if (window.umami && window.umami.track) window.umami.track(nombre); } catch (e) {}
+    try {
+      if (window.umami && window.umami.track) {
+        var pagina = location.pathname.replace(/^\/constructora-zenco/, "") || "/";
+        window.umami.track(nombre, { pagina: pagina });
+      }
+    } catch (e) {}
   }
 
   // Cuántas personas tocan WhatsApp, correo o teléfono
