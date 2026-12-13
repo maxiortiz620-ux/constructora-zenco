@@ -13,6 +13,7 @@
   s.defer = true;
   s.src = "https://cloud.umami.is/script.js";
   s.setAttribute("data-website-id", WEBSITE_ID);
+  s.setAttribute("data-domains", "maxiortiz620-ux.github.io");   // no cuenta visitas de copias locales
   s.setAttribute("data-do-not-track", "true");   // respeta a quien pide no ser medido
   document.head.appendChild(s);
 
