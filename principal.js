@@ -163,8 +163,7 @@
           correo: v("Correo") || "",
           mensaje: v("Mensaje"),
           origen: (document.referrer || "directo").slice(0, 200)
-        }),
-        keepalive: true
+        })
       }).catch(function () {});
     } catch (err) {}
   }
