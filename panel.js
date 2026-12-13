@@ -1,26 +1,66 @@
-// Panel personal de ZENCO. Modo demostración: todos los datos de este archivo son de ejemplo.
+// Panel personal de ZENCO: cotizaciones reales desde la base de datos (Supabase).
+// Entrada con enlace al correo; solo los usuarios creados en Supabase pueden entrar.
 (function () {
   "use strict";
+  var SB = "https://dohngymvkmkvjazymtlb.supabase.co";
+  var KEY = "sb_publishable_p9i_MzexFqvA-txZgVlejQ_CD1o80ox";
   var NS = "http://www.w3.org/2000/svg";
+  var ESTADOS = ["Nueva", "Contactada", "En cotización", "Ganada", "Perdida"];
+  var MESES = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
   function sv(tag, attrs) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
   function $(id) { return document.getElementById(id); }
 
-  // ---- Datos de ejemplo (aquí se conectará el servidor real) ----
-  var CIUDADES = [
-    ["Los Ángeles", -37.47, -72.35], ["Concepción", -36.83, -73.05], ["Santiago", -33.45, -70.67],
-    ["Temuco", -38.74, -72.59], ["Chillán", -36.6, -72.1], ["Valdivia", -39.81, -73.25],
-    ["La Serena", -29.9, -71.25], ["Antofagasta", -23.65, -70.4], ["Puerto Montt", -41.47, -72.94]
-  ];
-  var PAGINAS = ["Inicio", "Construcción de casas", "Remodelaciones", "Terrazas y quinchos", "Cotizador"];
-  var visitasDia = [14, 22, 18, 31, 27, 19, 12];
-  var cotizaciones = [
-    { n: "María González", c: "maria@correo.cl", t: "+56 9 1234 5678", u: "Los Ángeles", p: "Construcción de casas", m: "120 m²", pl: "En 3 a 6 meses", b: "$30 a $80 millones", msg: "Quiero construir en terreno propio, ya tengo planos.", e: "Nueva", f: "Hoy 10:42" },
-    { n: "Rodrigo Peña", c: "rpena@correo.cl", t: "+56 9 8765 4321", u: "Concepción", p: "Remodelaciones", m: "60 m²", pl: "Lo antes posible", b: "$10 a $30 millones", msg: "Cocina y baño de una casa antigua.", e: "Nueva", f: "Hoy 08:15" },
-    { n: "Constanza Díaz", c: "cdiaz@correo.cl", t: "+56 9 5555 1212", u: "Temuco", p: "Terrazas y quinchos", m: "35 m²", pl: "En 1 a 3 meses", b: "Menos de $10 millones", msg: "Quincho con techumbre y piso.", e: "Contactada", f: "Ayer 17:30" },
-    { n: "Comercial Norte SpA", c: "contacto@cnorte.cl", t: "+56 9 4444 3030", u: "Santiago", p: "Habilitación comercial", m: "400 m²", pl: "En 1 a 3 meses", b: "Más de $80 millones", msg: "Bodega con oficinas.", e: "En cotización", f: "Hace 3 días" }
-  ];
-  var eventos = [];
+  // ---- Sesión ----
+  var sesion = null;
+  function guardarSesion(s) { sesion = s; try { if (s) localStorage.setItem("zencoSesion", JSON.stringify(s)); else localStorage.removeItem("zencoSesion"); } catch (e) {} }
+  function leerSesion() { try { return JSON.parse(localStorage.getItem("zencoSesion") || "null"); } catch (e) { return null; } }
+  function desdeEnlace() {
+    if (!location.hash || location.hash.length < 2) return null;
+    var p = new URLSearchParams(location.hash.slice(1));
+    history.replaceState(null, "", location.pathname + location.search);
+    if (p.get("error_description")) { mensaje("error", "El enlace no es válido o ya venció. Pide uno nuevo."); return null; }
+    if (!p.get("access_token")) return null;
+    return { at: p.get("access_token"), rt: p.get("refresh_token"), exp: Date.now() + (parseInt(p.get("expires_in") || "3600", 10) - 60) * 1000 };
+  }
+  function renovar() {
+    if (!sesion || !sesion.rt) return Promise.reject(new Error("sin sesión"));
+    return fetch(SB + "/auth/v1/token?grant_type=refresh_token", {
+      method: "POST", headers: { "apikey": KEY, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: sesion.rt })
+    }).then(function (r) { if (!r.ok) throw new Error("renovar"); return r.json(); })
+      .then(function (d) { guardarSesion({ at: d.access_token, rt: d.refresh_token, exp: Date.now() + (d.expires_in - 60) * 1000 }); });
+  }
+  function token() { return sesion && Date.now() < sesion.exp ? Promise.resolve(sesion.at) : renovar().then(function () { return sesion.at; }); }
+  function api(ruta, opciones) {
+    return token().then(function (t) {
+      opciones = opciones || {};
+      opciones.headers = Object.assign({ "apikey": KEY, "Authorization": "Bearer " + t, "Content-Type": "application/json" }, opciones.headers || {});
+      return fetch(SB + "/rest/v1/" + ruta, opciones);
+    }).then(function (r) { if (r.status === 401) { salir(); throw new Error("401"); } if (!r.ok) throw new Error("api " + r.status); return r.status === 204 ? null : r.json(); });
+  }
+  function mensaje(tipo, txt) { var m = $("msg-acceso"); m.className = "msg " + tipo; m.textContent = txt; }
+  function mostrarAcceso() { $("acceso").hidden = false; $("contenido").hidden = true; $("tabs").hidden = true; $("salir").hidden = true; }
+  function mostrarPanel() { $("acceso").hidden = true; $("contenido").hidden = false; $("tabs").hidden = false; $("salir").hidden = false; }
+  function salir() {
+    var t = sesion && sesion.at; guardarSesion(null); mostrarAcceso();
+    if (t) fetch(SB + "/auth/v1/logout", { method: "POST", headers: { "apikey": KEY, "Authorization": "Bearer " + t } }).catch(function () {});
+  }
+  $("salir").addEventListener("click", salir);
+  $("f-acceso").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var correo = $("correo-acceso").value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) { mensaje("error", "Escribe un correo válido."); return; }
+    mensaje("", "Enviando…");
+    var vuelta = location.origin + location.pathname;
+    fetch(SB + "/auth/v1/otp?redirect_to=" + encodeURIComponent(vuelta), {
+      method: "POST", headers: { "apikey": KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ email: correo, create_user: false })
+    }).then(function (r) {
+      if (r.ok) mensaje("ok", "Listo. Revisa tu correo y abre el enlace desde este mismo equipo.");
+      else if (r.status === 429) mensaje("error", "Ya pediste un enlace hace poco. Espera un minuto e inténtalo de nuevo.");
+      else mensaje("error", "Ese correo no tiene acceso al panel.");
+    }).catch(function () { mensaje("error", "No hay conexión. Inténtalo de nuevo."); });
+  });
 
   // ---- Navegación ----
   var tabs = document.querySelectorAll(".tabs button");
@@ -32,115 +72,102 @@
     });
   });
 
-  // ---- Resumen y gráficos ----
-  var MESES = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"], DIAS = ["D","L","M","M","J","V","S"];
-  var visMes = [310, 340, 295, 380, 420, 390, 450, 480, 430, 510, 560, 262];
-  var cotMes = [9, 11, 8, 13, 15, 12, 17, 18, 14, 21, 24, 9];
+  // ---- Datos ----
+  var cotizaciones = [];
+  function cargar() {
+    return api("cotizaciones?select=*&order=creada.desc").then(function (d) { cotizaciones = d || []; pintar(); });
+  }
+  function clave(f) { return f.getFullYear() * 12 + f.getMonth(); }
+  function contar(campo, vacio) {
+    var c = {}; cotizaciones.forEach(function (q) { var k = (q[campo] || vacio || "").trim(); if (k) c[k] = (c[k] || 0) + 1; });
+    return Object.keys(c).map(function (k) { return [k, c[k]]; }).sort(function (a, b) { return b[1] - a[1]; });
+  }
   function kpis() {
-    var sem = visitasDia.reduce(function (a, b) { return a + b; }, 0);
-    $("k-hoy").textContent = visitasDia[6]; $("k-sem").textContent = sem;
-    $("k-cot").textContent = cotMes[11]; $("k-mes").textContent = visMes[11];
-    $("k-conv").textContent = (cotMes[11] / visMes[11] * 100).toFixed(1).replace(".", ",") + "%";
-    $("k-nue").textContent = cotizaciones.filter(function (q) { return q.e === "Nueva"; }).length;
-    $("k-vivo").textContent = Math.min(eventos.length, 6);
+    var hoy = clave(new Date()), mes = 0, ant = 0;
+    cotizaciones.forEach(function (q) { var k = clave(new Date(q.creada)); if (k === hoy) mes++; else if (k === hoy - 1) ant++; });
+    $("k-mes").textContent = mes; $("k-ant").textContent = ant;
+    $("k-nue").textContent = cotizaciones.filter(function (q) { return q.estado === "Nueva"; }).length;
+    $("k-proc").textContent = cotizaciones.filter(function (q) { return q.estado === "Contactada" || q.estado === "En cotización"; }).length;
+    $("k-gan").textContent = cotizaciones.filter(function (q) { return q.estado === "Ganada"; }).length;
+    $("k-tot").textContent = cotizaciones.length;
   }
   function barras(id, vals, labs) {
     var g = $(id); g.textContent = "";
     var n = vals.length, max = Math.max.apply(null, vals) || 1, paso = 300 / n, ancho = Math.min(30, paso * 0.7);
     vals.forEach(function (v, i) {
       var h = v / max * 90, x = 10 + i * paso + (paso - ancho) / 2, ult = i === n - 1;
-      g.appendChild(sv("rect", { x: x, y: 118 - h, width: ancho, height: h, rx: 3, class: "barra" + (ult ? " hoy" : "") }));
+      g.appendChild(sv("rect", { x: x, y: 118 - h, width: ancho, height: Math.max(h, 0.5), rx: 3, class: "barra" + (ult ? " hoy" : "") }));
       var t = sv("text", { x: x + ancho / 2, y: 113 - h, class: "val" }); t.textContent = v; g.appendChild(t);
       var d = sv("text", { x: x + ancho / 2, y: 138, class: "eje" }); d.textContent = labs[i]; g.appendChild(d);
     });
   }
-  function grafico() {
-    var hoy = new Date(), d = hoy.getDay(), m = hoy.getMonth();
-    barras("grafico", visitasDia, visitasDia.map(function (_, i) { return DIAS[(d - 6 + i + 7) % 7]; }));
-    barras("g-vmes", visMes, visMes.map(function (_, i) { return MESES[(m - 11 + i + 12) % 12]; }));
-    barras("g-cmes", cotMes, cotMes.map(function (_, i) { return MESES[(m - 11 + i + 12) % 12]; }));
+  function porMes() {
+    var hoy = new Date(), base = clave(hoy) - 11, vals = [], labs = [];
+    for (var i = 0; i < 12; i++) { vals.push(0); labs.push(MESES[(hoy.getMonth() - 11 + i + 12) % 12]); }
+    cotizaciones.forEach(function (q) { var k = clave(new Date(q.creada)) - base; if (k >= 0 && k < 12) vals[k]++; });
+    barras("g-cmes", vals, labs);
   }
   function hbarras(id, datos) {
-    var ul = $(id), max = Math.max.apply(null, datos.map(function (x) { return x[1]; })); ul.textContent = "";
-    datos.forEach(function (x) {
+    var ul = $(id); ul.textContent = "";
+    if (!datos.length) { ul.appendChild(el("li", "vacio", "Aún no hay datos")); return; }
+    var max = Math.max.apply(null, datos.map(function (x) { return x[1]; }));
+    datos.slice(0, 6).forEach(function (x) {
       var li = el("li"), pista = el("div", "hb-p"), rel = el("i");
       rel.style.width = (x[1] / max * 100) + "%"; pista.appendChild(rel);
-      li.appendChild(el("span", "", x[0])); li.appendChild(pista); li.appendChild(el("b", "", x[1] + (x[2] || "")));
+      li.appendChild(el("span", "", x[0])); li.appendChild(pista); li.appendChild(el("b", "", x[1]));
       ul.appendChild(li);
     });
   }
-  function resumenFijo() {
-    hbarras("h-embudo", [["Entraron al sitio", visMes[11]], ["Abrieron el cotizador", Math.round(visMes[11] * 0.26)], ["Enviaron cotización", cotMes[11]]]);
-    hbarras("h-tipos", [["Casas", 9], ["Remodelaciones", 6], ["Terrazas y quinchos", 4], ["Habilitación", 3], ["Gestión de obra", 2]]);
-    hbarras("h-pags", [["Inicio", 1840], ["Casas", 620], ["Remodelaciones", 410], ["Terrazas", 330], ["Cotizador", 148]]);
-    hbarras("h-orig", [["Google", 46, "%"], ["WhatsApp", 22, "%"], ["Directo", 20, "%"], ["Redes sociales", 12, "%"]]);
-    hbarras("h-disp", [["Celular", 68, "%"], ["Computador", 27, "%"], ["Tablet", 5, "%"]]);
+  function fecha(s) {
+    var f = new Date(s), hoy = new Date(), ayer = new Date(Date.now() - 864e5);
+    var hm = ("0" + f.getHours()).slice(-2) + ":" + ("0" + f.getMinutes()).slice(-2);
+    if (f.toDateString() === hoy.toDateString()) return "Hoy " + hm;
+    if (f.toDateString() === ayer.toDateString()) return "Ayer " + hm;
+    return f.getDate() + " " + MESES[f.getMonth()] + " " + f.getFullYear();
   }
-
-  // ---- Mapa esquemático de Chile ----
-  var CONTORNO = [[-70.3,-18.3],[-70.2,-23],[-70.6,-27],[-71.4,-30],[-71.7,-33],[-72.4,-37],[-73.4,-40],[-73.9,-43],[-74.6,-46],[-75.5,-50],[-75.2,-53],[-72,-54.6],[-68.6,-55],[-68.5,-52.5],[-72.6,-52],[-72.9,-48],[-71.8,-44],[-71.2,-39],[-70.1,-35],[-70,-31],[-68.3,-27],[-68.5,-22],[-69,-18]];
-  function px(lon, lat) { return [((lon + 77) * 12).toFixed(1), ((-18 - lat) * 12).toFixed(1)]; }
-  function dibujarMapa() {
-    var m = $("mapa");
-    m.appendChild(sv("polygon", { class: "pais", points: CONTORNO.map(function (p) { return px(p[0], p[1]).join(","); }).join(" ") }));
-  }
-  function punto(ciudad) {
-    var p = px(ciudad[2], ciudad[1]), m = $("mapa");
-    var g = sv("g", {});
-    g.appendChild(sv("circle", { cx: p[0], cy: p[1], r: 3, class: "onda" }));
-    g.appendChild(sv("circle", { cx: p[0], cy: p[1], r: 2.4, class: "punto" }));
-    m.appendChild(g);
-    setTimeout(function () { g.remove(); }, 9000);
-  }
-  function ranking() {
-    var cuenta = {}, ul = $("ciudades"); ul.textContent = "";
-    eventos.forEach(function (e) { cuenta[e.c[0]] = (cuenta[e.c[0]] || 0) + 1; });
-    Object.keys(cuenta).sort(function (a, b) { return cuenta[b] - cuenta[a]; }).slice(0, 5).forEach(function (k) {
-      var li = el("li"); li.appendChild(el("strong", "", k)); li.appendChild(el("span", "", cuenta[k] + " visitas")); ul.appendChild(li);
-    });
-  }
-
-  // ---- Actividad en vivo (simulada) ----
-  function nuevoEvento() {
-    var c = CIUDADES[Math.floor(Math.random() * CIUDADES.length)], pg = PAGINAS[Math.floor(Math.random() * PAGINAS.length)];
-    var e = { c: c, p: pg }; eventos.unshift(e); if (eventos.length > 30) eventos.pop();
-    visitasDia[6]++; visMes[11]++;
-    var li = el("li"); li.appendChild(el("strong", "", c[0])); li.appendChild(el("span", "", pg));
-    var feed = $("feed"); feed.insertBefore(li, feed.firstChild);
-    while (feed.children.length > 8) feed.lastChild.remove();
-    punto(c); ranking(); kpis(); grafico();
+  function pintar() {
+    kpis(); porMes();
+    hbarras("h-tipos", contar("tipo")); hbarras("h-ciud", contar("ciudad")); hbarras("h-pres", contar("presupuesto", "No indicado"));
+    listaCot();
   }
 
   // ---- Cotizaciones ----
   var filtro = "Todas";
   function listaCot() {
     var fs = $("filtros"); fs.textContent = "";
-    ["Todas", "Nueva", "Contactada", "En cotización", "Cerrada"].forEach(function (f) {
+    ["Todas"].concat(ESTADOS).forEach(function (f) {
       var b = el("button", f === filtro ? "activa" : "", f); b.type = "button";
       b.addEventListener("click", function () { filtro = f; listaCot(); }); fs.appendChild(b);
     });
     var ul = $("cotizaciones"); ul.textContent = "";
-    cotizaciones.filter(function (q) { return filtro === "Todas" || q.e === filtro; }).forEach(function (q) {
+    var lista = cotizaciones.filter(function (q) { return filtro === "Todas" || q.estado === filtro; });
+    if (!lista.length) { ul.appendChild(el("li", "vacio", cotizaciones.length ? "No hay cotizaciones con este estado." : "Todavía no llegan cotizaciones. Aparecerán aquí apenas alguien use el cotizador.")); return; }
+    lista.forEach(function (q) {
       var li = el("li", "cot"), b = el("button"); b.type = "button"; b.setAttribute("aria-expanded", "false");
-      var izq = el("div"); izq.appendChild(el("strong", "", q.n)); izq.appendChild(el("small", "", q.p + " · " + q.f));
-      b.appendChild(izq); b.appendChild(el("span", "estado " + q.e.split(" ")[0], q.e));
+      var izq = el("div"); izq.appendChild(el("strong", "", q.nombre)); izq.appendChild(el("small", "", q.tipo + " · " + fecha(q.creada)));
+      b.appendChild(izq); b.appendChild(el("span", "estado " + q.estado.split(" ")[0], q.estado));
       var det = el("div", "det"), dl = el("dl");
-      [["Correo", q.c], ["Teléfono", q.t], ["Comuna", q.u], ["Superficie", q.m], ["Plazo", q.pl], ["Presupuesto", q.b], ["Mensaje", q.msg]].forEach(function (r) {
-        dl.appendChild(el("dt", "", r[0])); dl.appendChild(el("dd", "", r[1]));
+      [["Correo", q.correo], ["Teléfono", q.telefono], ["Comuna", q.ciudad], ["Superficie", q.metros], ["Plazo", q.plazo], ["Presupuesto", q.presupuesto], ["Mensaje", q.mensaje], ["Llegó desde", q.origen]].forEach(function (r) {
+        if (!r[1]) return; dl.appendChild(el("dt", "", r[0])); dl.appendChild(el("dd", "", r[1]));
       });
-      var ac = el("div", "acciones");
-      var wa = el("a", "wa", "WhatsApp"); wa.href = "https://wa.me/" + q.t.replace(/\D/g, ""); wa.target = "_blank"; wa.rel = "noopener noreferrer";
-      var ll = el("a", "", "Llamar"); ll.href = "tel:" + q.t.replace(/\s/g, "");
-      var co = el("a", "", "Correo"); co.href = "mailto:" + q.c;
-      var sel = el("select"); sel.setAttribute("aria-label", "Estado de " + q.n);
-      ["Nueva", "Contactada", "En cotización", "Cerrada"].forEach(function (s) { var o = el("option", "", s); if (s === q.e) o.selected = true; sel.appendChild(o); });
-      sel.addEventListener("change", function () { q.e = sel.value; listaCot(); kpis(); });
+      var ac = el("div", "acciones"), tel = (q.telefono || "").replace(/\D/g, "");
+      var wa = el("a", "wa", "WhatsApp"); wa.href = "https://wa.me/" + (tel.length === 9 ? "56" + tel : tel); wa.target = "_blank"; wa.rel = "noopener noreferrer";
+      var ll = el("a", "", "Llamar"); ll.href = "tel:" + (q.telefono || "").replace(/\s/g, "");
+      var co = el("a", "", "Correo"); co.href = "mailto:" + q.correo;
+      var sel = el("select"); sel.setAttribute("aria-label", "Estado de " + q.nombre);
+      ESTADOS.forEach(function (s) { var o = el("option", "", s); if (s === q.estado) o.selected = true; sel.appendChild(o); });
+      sel.addEventListener("change", function () {
+        var nuevo = sel.value, previo = q.estado; q.estado = nuevo; pintar();
+        api("cotizaciones?id=eq." + encodeURIComponent(q.id), { method: "PATCH", headers: { "Prefer": "return=minimal" }, body: JSON.stringify({ estado: nuevo }) })
+          .catch(function () { q.estado = previo; pintar(); alertaError(); });
+      });
       [wa, ll, co, sel].forEach(function (x) { ac.appendChild(x); });
       det.appendChild(dl); det.appendChild(ac);
       b.addEventListener("click", function () { var a = li.classList.toggle("abierta"); b.setAttribute("aria-expanded", a ? "true" : "false"); });
       li.appendChild(b); li.appendChild(det); ul.appendChild(li);
     });
   }
+  function alertaError() { var ul = $("cotizaciones"); ul.insertBefore(el("li", "vacio", "No se pudo guardar el cambio. Revisa tu conexión."), ul.firstChild); }
 
   // ---- Fotos del sitio ----
   var SERVICIOS = [["Construcción de casas", "casas"], ["Remodelaciones", "remodelaciones"], ["Habilitación comercial", "habilitacion"], ["Terrazas y quinchos", "terrazas"], ["Gestión de obra", "gestion"]];
@@ -164,9 +191,16 @@
     });
   }
 
-  dibujarMapa(); fotos(); listaCot(); grafico(); resumenFijo();
-  for (var i = 0; i < 4; i++) nuevoEvento();
-  setInterval(nuevoEvento, 4000);
+  // ---- Inicio ----
+  fotos();
+  sesion = desdeEnlace() || leerSesion();
+  if (sesion) {
+    guardarSesion(sesion); mostrarPanel();
+    cargar().catch(function () { if (!sesion) mostrarAcceso(); });
+    setInterval(function () { if (sesion && !document.hidden) cargar().catch(function () {}); }, 60000);
+  } else {
+    mostrarAcceso();
+  }
   var intro = $("intro");
   function cerrarIntro() { if (!intro) return; var i = intro; intro = null; i.classList.add("fuera"); setTimeout(function () { i.remove(); }, 700); }
   var visto = false; try { visto = sessionStorage.getItem("zencoPanelIntro") === "1"; sessionStorage.setItem("zencoPanelIntro", "1"); } catch (e) {}
