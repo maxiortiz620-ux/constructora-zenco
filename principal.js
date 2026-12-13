@@ -163,6 +163,17 @@
     } catch (e) {}
   }
 
+  // Aviso instantáneo al celular de ZENCO (app ntfy). Solo envía el tipo de proyecto, nunca datos del cliente.
+  function avisarCelular(d) {
+    try {
+      fetch("https://ntfy.sh/zenco-cotiza-ff8c5640cbd8", {
+        method: "POST",
+        headers: { "Title": "Nueva cotizacion ZENCO", "Tags": "house", "Priority": "high" },
+        body: "Llego una solicitud de cotizacion: " + String(d.get("Tipo de proyecto") || "sin tipo").slice(0, 60) + ". Revisa el correo de ZENCO."
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
   // Guarda una copia de cada cotización en la base de datos (Supabase) para el panel.
   // La clave "publishable" es pública por diseño: solo permite AGREGAR cotizaciones, no leerlas.
   function guardarEnBase(d) {
@@ -223,6 +234,7 @@
         if (!res.ok || res.d.success === "false" || res.d.success === false) throw new Error("envio");
         prepararWhatsApp(datos);
         enviarConfirmacion(datos);
+        avisarCelular(datos);
         form.reset();
         try { sessionStorage.setItem("zencoUltimoEnvio", String(Date.now())); } catch (err) {}
         form.classList.add("enviado");
