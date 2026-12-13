@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /constructora-zenco/panel.html
+
+Sitemap: https://maxiortiz620-ux.github.io/constructora-zenco/sitemap.xml
