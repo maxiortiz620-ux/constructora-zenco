@@ -140,6 +140,29 @@
     mostrar(0, false);
   }
 
+  // Correo automático de confirmación para el cliente, enviado con EmailJS desde el Gmail de ZENCO.
+  // La "public key" de EmailJS es pública por diseño (se usa desde el navegador).
+  function enviarConfirmacion(d) {
+    var correo = String(d.get("Correo") || "").trim();
+    if (!correo) return;
+    try {
+      fetch("https://api.emailjs.com/api/v1.0/email/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          service_id: "service_u0bq9p8",
+          template_id: "template_flpcg76",
+          user_id: "4-S5fVZbS--qNudFX",
+          template_params: {
+            correo: correo,
+            nombre: String(d.get("Nombre") || "").trim().split(" ")[0] || "",
+            tipo: String(d.get("Tipo de proyecto") || "tu proyecto")
+          }
+        })
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
   // Guarda una copia de cada cotización en la base de datos (Supabase) para el panel.
   // La clave "publishable" es pública por diseño: solo permite AGREGAR cotizaciones, no leerlas.
   function guardarEnBase(d) {
@@ -186,16 +209,6 @@
 
     var datos = new FormData(form);
     datos.set("_subject", "Nueva solicitud de cotización: " + (datos.get("Tipo de proyecto") || "sin tipo"));
-    // Correo automático de confirmación para el cliente (FormSubmit lo envía al campo "email")
-    var correoCliente = String(datos.get("Correo") || "").trim();
-    if (correoCliente) {
-      var nombreCliente = String(datos.get("Nombre") || "").trim().split(" ")[0];
-      datos.set("email", correoCliente);
-      datos.set("_autoresponse", "Hola" + (nombreCliente ? " " + nombreCliente : "") +
-        ", gracias por escribir a ZENCO Constructora. Recibimos tu solicitud de cotización (" +
-        (datos.get("Tipo de proyecto") || "proyecto") + ") y te contactaremos pronto para coordinar una reunión y revisar los detalles de tu obra. " +
-        "Si quieres adelantar, escríbenos por WhatsApp al +56 9 5847 8140. Saludos, equipo ZENCO.");
-    }
     avisar("", "Enviando…");
     btnEnviar.disabled = true;
     guardarEnBase(datos);
@@ -209,6 +222,7 @@
       .then(function (res) {
         if (!res.ok || res.d.success === "false" || res.d.success === false) throw new Error("envio");
         prepararWhatsApp(datos);
+        enviarConfirmacion(datos);
         form.reset();
         try { sessionStorage.setItem("zencoUltimoEnvio", String(Date.now())); } catch (err) {}
         form.classList.add("enviado");
