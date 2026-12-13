@@ -140,6 +140,35 @@
     mostrar(0, false);
   }
 
+  // Guarda una copia de cada cotización en la base de datos (Supabase) para el panel.
+  // La clave "publishable" es pública por diseño: solo permite AGREGAR cotizaciones, no leerlas.
+  function guardarEnBase(d) {
+    var v = function (k) { var x = d.get(k); return x ? String(x).trim() : null; };
+    try {
+      fetch("https://dohngymvkmkvjazymtlb.supabase.co/rest/v1/cotizaciones", {
+        method: "POST",
+        headers: {
+          "apikey": "sb_publishable_p9i_MzexFqvA-txZgVlejQ_CD1o80ox",
+          "Content-Type": "application/json",
+          "Prefer": "return=minimal"
+        },
+        body: JSON.stringify({
+          tipo: v("Tipo de proyecto") || "Sin tipo",
+          ciudad: v("Ciudad o comuna") || "",
+          metros: v("Metros cuadrados aproximados"),
+          plazo: v("Plazo"),
+          presupuesto: v("Presupuesto estimado"),
+          nombre: v("Nombre") || "",
+          telefono: v("Telefono") || "",
+          correo: v("Correo") || "",
+          mensaje: v("Mensaje"),
+          origen: (document.referrer || "directo").slice(0, 200)
+        }),
+        keepalive: true
+      }).catch(function () {});
+    } catch (err) {}
+  }
+
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     if (actual < ultimo) { btnSig.click(); return; }
@@ -160,6 +189,7 @@
     datos.set("_subject", "Nueva solicitud de cotización: " + (datos.get("Tipo de proyecto") || "sin tipo"));
     avisar("", "Enviando…");
     btnEnviar.disabled = true;
+    guardarEnBase(datos);
 
     fetch("https://formsubmit.co/ajax/empresa.zenco@gmail.com", {
       method: "POST",
