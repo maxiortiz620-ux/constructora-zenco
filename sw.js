@@ -1,6 +1,6 @@
 // Service worker de ZENCO: la app abre rápido y también sin conexión.
 // Cada vez que cambies archivos del sitio, sube el número de VERSION.
-const VERSION = "zenco-v15";
+const VERSION = "zenco-v16";
 const SHELL = [
   "./", "index.html", "casas.html", "remodelaciones.html", "habilitacion-comercial.html",
   "terrazas-quinchos.html", "gestion-de-obra.html", "privacidad.html", "404.html",

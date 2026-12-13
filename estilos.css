@@ -757,8 +757,14 @@
     .calc-form fieldset { border: 0; padding: 0; margin: 0; }
     .calc-form legend { font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em; color: #bbb; margin-bottom: 12px; }
     .calc-form .chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-    .calc-m2 { display: flex; flex-direction: column; gap: 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em; color: #bbb; max-width: 220px; }
-    .calc-m2 input { padding: 12px 0; background: transparent; border: 0; border-bottom: 1px solid #444; color: #fff; font: inherit; font-size: 22px; letter-spacing: 0; outline: none; }
+    .calc-m2 { display: flex; flex-direction: column; gap: 10px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em; color: #ddd; max-width: 260px; }
+    .calc-m2 input {
+      width: 100%; box-sizing: border-box; padding: 14px 16px; background: #161616; border: 1px solid var(--gold);
+      color: #fff; font: inherit; font-size: 26px; font-weight: 700; letter-spacing: 0; outline: none; border-radius: 0;
+      -webkit-appearance: none; appearance: none;
+    }
+    .calc-m2 input:focus { box-shadow: 0 0 0 2px rgba(212,165,78,0.35); }
+    @media (max-width: 640px) { .calc-m2 { max-width: none; } .calc-m2 input { font-size: 28px; } }
     .calc-m2 input:focus { border-color: var(--gold); }
     .calc-resultado { border: 1px solid #2a2a2a; background: #0e0e0e; padding: 22px 24px; }
     .calc-etq { font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; color: #999; }
